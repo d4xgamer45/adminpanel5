@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin • Resellers</title>
+<script>
+(function(){const p=location.pathname.split('/').filter(Boolean),g=/\.github\.io$/.test(location.hostname),b=(g&&p.length>0)?('/'+p[0]+'/'):'/';window.APP_BASE=b;window.go=(x)=>location.href=b+String(x||'').replace(/^\.?\//,'');})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+:root{--bg:#0b0f14;--surface:#141922;--text:#e7ecf3;--muted:#9aa3b2;--border:#ffffff1f;--grad:linear-gradient(135deg,#6366f1,#22d3ee)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:Inter}
+.wrap{max-width:1100px;margin:18px auto;padding:0 16px}
+.header{position:sticky;top:0;background:#0b0f1499;border-bottom:1px solid var(--border);backdrop-filter:blur(10px)}
+.header .bar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}
+.btn{border:none;border-radius:12px;padding:10px 14px;color:#fff;background:var(--grad);cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0}
+.control{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px;background:#ffffff0c}
+.control input{border:none;background:transparent;color:inherit;outline:none;width:100%}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:#ffffff08;border:1px solid var(--border);border-radius:12px;padding:10px}
+.pill{padding:4px 8px;border:1px solid var(--border);border-radius:999px;display:inline-block}
+.res{display:none;border-radius:12px;padding:10px;margin-top:8px}
+.res.ok{display:block;border:1px solid #10b98166;background:#10b98122;color:#22e3b7}
+.res.err{display:block;border:1px solid #f43f5e66;background:#f43f5e22;color:#ff8aa0}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="bar wrap">
+    <strong><i class="fa-solid fa-people-group"></i> Resellers</strong>
+    <div style="display:flex;gap:8px">
+      <button class="btn" onclick="go('admin.html')"><i class="fa-solid fa-user-plus"></i> Add User</button>
+      <button class="btn" onclick="go('dashboard.html')"><i class="fa-solid fa-chart-line"></i> Dashboard</button>
+      <button class="btn" onclick="go('settings.html')"><i class="fa-solid fa-cog"></i> Settings</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <div class="control" style="border-radius:999px;max-width:360px"><i class="fa-solid fa-search"></i><input id="q" placeholder="Search reseller…"></div>
+  </section>
+
+  <section class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Total</span><b id="tRes">0</b></div></div>
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Created</span><b id="tCreated">0</b></div></div>
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Logins</span><b id="tLogins">0</b></div></div>
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Total Credit</span><b id="tCredit">0</b></div></div>
+  </section>
+
+  <section class="card">
+    <form id="createRes" class="grid">
+      <div class="control"><i class="fa-solid fa-id-badge"></i><input id="rUser" placeholder="reseller01" required></div>
+      <div class="control"><i class="fa-solid fa-key"></i><input id="rPass" placeholder="password" required></div>
+      <div class="control"><i class="fa-solid fa-coins"></i><input id="rCred" type="number" min="0" step="1" placeholder="0" required></div>
+      <button class="btn" type="submit"><i class="fa-solid fa-plus"></i> Create</button>
+    </form>
+    <div id="rMsg" class="res"></div>
+  </section>
+
+  <section class="card">
+    <div id="list" class="list"><div class="item"><b>Loading…</b></div></div>
+  </section>
+</main>
+
+<script type="module">
+const parts=location.pathname.split('/').filter(Boolean);
+const isGh = /\.github\.io$/.test(location.hostname);
+const BASE = (isGh && parts.length>0) ? ('/'+parts[0]+'/') : '/';
+const { db } = await import(`${BASE}firebase-config.js`);
+import { ref, onValue, set, get } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+const q=document.getElementById('q'), list=document.getElementById('list');
+const tRes=document.getElementById('tRes'), tCreated=document.getElementById('tCreated'), tLogins=document.getElementById('tLogins'), tCredit=document.getElementById('tCredit');
+const show=(el,msg,ok)=>{el.textContent=msg;el.className='res '+(ok?'ok':'err');setTimeout(()=>{el.className='res';el.textContent='';},2200);};
+
+let resellers={}, users={};
+onValue(ref(db,'resellers'), s=>{ resellers=s.val()||{}; render(); });
+onValue(ref(db,'userinfo'),  s=>{ users   =s.val()||{}; render(); });
+
+document.getElementById('createRes').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const u=document.getElementById('rUser').value.trim();
+  const p=document.getElementById('rPass').value.trim();
+  const c=Number(document.getElementById('rCred').value||0);
+  const out=document.getElementById('rMsg');
+  if(!u||!p||c<0) return show(out,'Fill all fields correctly',false);
+  try{
+    const rRef=ref(db,'resellers/'+u);
+    if((await get(rRef)).exists()) return show(out,'Reseller already exists',false);
+    await set(rRef,{ password:p, credit:c, createdCount:0, loginCount:0, lastLogin:'' });
+    e.target.reset(); show(out,'Reseller created!',true);
+  }catch(err){ show(out,'Error: '+err.message,false); }
+});
+
+q.addEventListener('input', render);
+
+function render(){
+  const ids=Object.keys(resellers).filter(id=>id.toLowerCase().includes((q.value||'').toLowerCase())).sort();
+  let C=0,L=0,CR=0; ids.forEach(id=>{const r=resellers[id]; C+=Number(r.createdCount||0); L+=Number(r.loginCount||0); CR+=Number(r.credit||0);});
+  tRes.textContent=ids.length; tCreated.textContent=C; tLogins.textContent=L; tCredit.textContent=CR;
+
+  if(!ids.length){ list.innerHTML=`<div class="item"><b>No resellers</b></div>`; return; }
+  list.innerHTML='';
+  ids.forEach(id=>{
+    const r=resellers[id]; const myUsers=Object.entries(users).filter(([_,u])=>(u?.createdBy||'')===id).length;
+    const safe=id.replace(/[^a-zA-Z0-9_-]/g,'_');
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="pill">ID: <b>${id}</b></span>
+          <span class="pill">Credit: <input id="cr-${safe}" type="number" min="0" step="1" value="${Number(r.credit||0)}" style="width:90px;background:transparent;border:none;color:inherit"></span>
+          <span class="pill">Users: ${Number(r.createdCount||0)}</span>
+          <span class="pill">Live Users: ${myUsers}</span>
+          <span class="pill">Logins: ${Number(r.loginCount||0)}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <div class="control"><input id="pw-${safe}" placeholder="new password (optional)"></div>
+          <button class="btn" data-save="${safe}">Save</button>
+          <button class="btn" style="background:linear-gradient(135deg,#ef4444,#f43f5e)" data-del="${safe}">Delete</button>
+        </div>
+      </div>
+      <div style="margin-top:6px;color:#9aa3b2">Last login: ${r.lastLogin||'—'}</div>
+    `;
+    list.appendChild(el);
+
+    el.querySelector(`[data-save="${safe}"]`).addEventListener('click', async ()=>{
+      const cred=Number(document.getElementById(`cr-${safe}`).value||0);
+      const npw =(document.getElementById(`pw-${safe}`).value||'').trim();
+      const payload={ credit:cred, createdCount:Number(r.createdCount||0), loginCount:Number(r.loginCount||0), lastLogin:r.lastLogin||'', password: npw?npw:(r.password||'') };
+      await set(ref(db,'resellers/'+id), payload); toast('Saved',true);
+    });
+    el.querySelector(`[data-del="${safe}"]`).addEventListener('click', async ()=>{
+      if(!confirm(`Delete reseller ${id}?`)) return;
+      await set(ref(db,'resellers/'+id), null); toast('Deleted',true);
+    });
+  });
+}
+function toast(t,ok){const d=document.createElement('div');d.textContent=t;Object.assign(d.style,{position:'fixed',bottom:'18px',right:'18px',padding:'10px 14px',borderRadius:'12px',color:'#fff',zIndex:999,background:ok?'#16a34a':'#ef4444'});document.body.appendChild(d);setTimeout(()=>d.remove(),1600);}
+</script>
+</body>
+</html>esellers found</strong></div></div>`; return; }
+
+      listEl.innerHTML='';
+      ids.forEach(id=>{
+        const r=resellers[id]||{};
+        const credit=Number(r.credit||0), created=Number(r.createdCount||0), logins=Number(r.loginCount||0), last=r.lastLogin||'—';
+        const myUsers=Object.entries(users).filter(([uname,u])=>(u?.createdBy||'')===id).map(([uname])=>uname);
+        const el=document.createElement('div');
+        el.className='res-card';
+        el.innerHTML=`
+          <div class="res-head">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="badge"><i class="fa-solid fa-id-badge"></i> ${esc(id)}</span>
+              <span class="pill" style="border-color:rgba(18,216,160,.3);color:#12d8a0;background:rgba(18,216,160,.14)">Credit: ${credit}</span>
+              <span class="pill blue">Users: ${created}</span>
+            </div>
+            <button class="btn" data-expand="${css(id)}"><i class="fa-solid fa-list"></i> View Users</button>
+          </div>
+          <div class="grid">
+            <div><div class="label">Login Count</div><div class="val">${logins}</div></div>
+            <div><div class="label">Last Login</div><div class="val">${esc(last)}</div></div>
+            <div><div class="label">Created (live)</div><div class="val">${myUsers.length}</div></div>
+            <div><div class="label">Credit</div><div class="val">${credit}</div></div>
+          </div>
+          <div id="users-${css(id)}" style="display:none">
+            <div class="user-chips" style="margin-top:10px"></div>
+          </div>
+        `;
+        const btn=el.querySelector(`[data-expand="${css(id)}"]`);
+        const container=el.querySelector(`#users-${css(id)}`);
+        const chips=container.querySelector('.user-chips');
+        btn.addEventListener('click', ()=>{
+          const open=container.style.display==='block';
+          container.style.display=open?'none':'block';
+          if(!open){ chips.innerHTML = myUsers.length ? myUsers.map(u=>`<span class="chip"><i class="fa-solid fa-user"></i> ${esc(u)}</span>`).join('') : `<div style="color:var(--text-soft)">No users by this reseller</div>`; }
+        });
+
+        listEl.appendChild(el);
+      });
+    }
+
+    function css(s=''){return String(s).replace(/[^a-zA-Z0-9_-]/g,'_')}
+    function esc(s=''){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;')}
+  </script>
+</body>
+</html>.display = 'block';
+        loadUserData(); // Load data only when not in maintenance
+      }
+    });
+
+    // Load user stats and list
+    function loadUserData() {
+      const usersRef = ref(db, 'userinfo/');
+      onValue(usersRef, (snapshot) => {
+        const data = snapshot.val();
+        let total = 0;
+        let active = 0;
+        let inactive = 0;
+        let todayLogins = 0; // This needs to be implemented with actual login tracking
+
+        if (data) {
+          // Update stats
+          Object.values(data).forEach(user => {
+            total++;
+            if (user.status === 'active') {
+              active++;
+            } else {
+              inactive++;
+            }
+            // For 'Today's Logins', you would need to track actual login events
+            // and store timestamps in your database. This is a placeholder.
+            // For now, it will always be 0.
+          });
+
+          // Update user list
+          renderUserList(data);
+        } else {
+          document.getElementById('userList').innerHTML = '<div class="no-users">No users found</div>';
+        }
+
+        document.getElementById('totalUsers').textContent = total;
+        document.getElementById('activeUsers').textContent = active;
+        document.getElementById('inactiveUsers').textContent = inactive;
+        document.getElementById('todayLogins').textContent = todayLogins;
+      });
+    }
+
+    function renderUserList(users) {
+      const userListEl = document.getElementById('userList');
+      
+      if (!users || Object.keys(users).length === 0) {
+        userListEl.innerHTML = '<div class="no-users">No users found</div>';
+        return;
+      }
+
+      userListEl.innerHTML = '';
+      
+      Object.entries(users).forEach(([username, user]) => {
+        const userCard = document.createElement('div');
+        userCard.className = 'user-card';
+        userCard.innerHTML = `
+          <div class="user-header">
+            <h3>${username}</h3>
+            <span class="user-status ${user.status}">
+              <i class="fas fa-circle"></i> ${user.status}
+            </span>
+          </div>
+          <div class="user-details">
+            <div class="user-detail">
+              <strong>Valid Until:</strong>
+              <span>${user.validity || 'N/A'}</span>
+            </div>
+            <div class="user-detail">
+              <strong>Access:</strong>
+              <span>${user.access === '∞' ? 'Unlimited Devices' : '1 Device'}</span>
+            </div>
+            <div class="user-detail">
+              <strong>Registered:</strong>
+              <span>${user.rgtime || 'N/A'}</span>
+            </div>
+          </div>
+        `;
+        userListEl.appendChild(userCard);
+      });
+    }
+
+    // Initial load will happen after maintenance check
+  </script>
+</body>
+</html>

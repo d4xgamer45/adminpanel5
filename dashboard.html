@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin • Dashboard</title>
+<script>
+(function(){const p=location.pathname.split('/').filter(Boolean),g=/\.github\.io$/.test(location.hostname),b=(g&&p.length>0)?('/'+p[0]+'/'):'/';window.APP_BASE=b;window.go=(x)=>location.href=b+String(x||'').replace(/^\.?\//,'');})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+:root{--bg:#0b0f14;--surface:#141922;--text:#e7ecf3;--muted:#9aa3b2;--border:#ffffff1f;--grad:linear-gradient(135deg,#6366f1,#22d3ee)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:Inter}
+.wrap{max-width:1100px;margin:18px auto;padding:0 16px}
+.header{position:sticky;top:0;background:#0b0f1499;border-bottom:1px solid var(--border);backdrop-filter:blur(10px)}
+.header .bar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}
+.btn{border:none;border-radius:12px;padding:10px 14px;color:#fff;background:var(--grad);cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.control{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px;background:#ffffff0c}
+.control input,.control select{border:none;background:transparent;color:inherit;outline:none;width:100%}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:#ffffff08;border:1px solid var(--border);border-radius:12px;padding:10px}
+.pill{padding:4px 8px;border:1px solid var(--border);border-radius:999px;display:inline-block}
+.res{display:none;border-radius:12px;padding:10px;margin-top:8px}
+.res.ok{display:block;border:1px solid #10b98166;background:#10b98122;color:#22e3b7}
+.res.err{display:block;border:1px solid #f43f5e66;background:#f43f5e22;color:#ff8aa0}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="bar wrap">
+    <strong><i class="fa-solid fa-chart-line"></i> Dashboard</strong>
+    <div style="display:flex;gap:8px">
+      <button class="btn" onclick="go('admin.html')"><i class="fa-solid fa-user-plus"></i> Add User</button>
+      <button class="btn" onclick="go('resellers.html')"><i class="fa-solid fa-people-group"></i> Resellers</button>
+      <button class="btn" onclick="go('settings.html')"><i class="fa-solid fa-cog"></i> Settings</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Total Users</span><b id="t">0</b></div></div>
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Active</span><b id="a">0</b></div></div>
+    <div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between"><span>Inactive</span><b id="i">0</b></div></div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <h3 style="margin:0">Users</h3>
+      <div class="control" style="border-radius:999px;max-width:320px"><i class="fa-solid fa-search"></i><input id="q" placeholder="Search username…"></div>
+    </div>
+    <div id="list" class="list" style="margin-top:8px"><div class="item"><b>Loading…</b></div></div>
+  </section>
+</main>
+
+<script type="module">
+const parts=location.pathname.split('/').filter(Boolean);
+const isGh = /\.github\.io$/.test(location.hostname);
+const BASE = (isGh && parts.length>0) ? ('/'+parts[0]+'/') : '/';
+const { db } = await import(`${BASE}firebase-config.js`);
+import { ref, onValue, set, get } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+const q=document.getElementById('q'), list=document.getElementById('list');
+const T=document.getElementById('t'), A=document.getElementById('a'), I=document.getElementById('i');
+let users={};
+
+onValue(ref(db,'userinfo'), s=>{
+  users=s.val()||{};
+  render();
+});
+
+q.addEventListener('input', render);
+
+function render(){
+  const f=(q.value||'').toLowerCase();
+  const entries=Object.entries(users).filter(([k,_])=>k.toLowerCase().includes(f)).sort();
+  let t=0,a=0,i=0; Object.values(users).forEach(u=>{t++; (u.status==='active')?a++:i++;});
+  T.textContent=t; A.textContent=a; I.textContent=i;
+
+  if(!entries.length){ list.innerHTML=`<div class="item"><b>No users</b></div>`; return; }
+  list.innerHTML='';
+  entries.forEach(([uname,u])=>{
+    const safe=uname.replace(/[^a-zA-Z0-9_-]/g,'_');
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b>${uname}</b>
+          <span class="pill">${u.status||'inactive'}</span>
+          <span class="pill">Access: ${u.access==='∞'?'Unlimited':'1'}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn" data-del="${safe}" style="background:linear-gradient(135deg,#ef4444,#f43f5e)">Delete</button>
+        </div>
+      </div>
+      <div class="grid" style="margin-top:6px">
+        <div class="control"><input id="p-${safe}" value="${u.password||''}"></div>
+        <div class="control"><input id="v-${safe}" value="${u.validity||''}"></div>
+        <div class="control"><select id="a-${safe}"><option value="1" ${u.access==='1'?'selected':''}>1</option><option value="∞" ${u.access==='∞'?'selected':''}>∞</option></select></div>
+        <div style="display:flex;align-items:center;gap:8px"><input id="s-${safe}" type="checkbox" ${u.status==='active'?'checked':''}><span>Active</span></div>
+        <button class="btn" data-save="${safe}" style="grid-column:1/-1">Save</button>
+      </div>`;
+    list.appendChild(el);
+
+    el.querySelector(`[data-save="${safe}"]`).addEventListener('click', async ()=>{
+      await set(ref(db,'userinfo/'+uname),{
+        ...u,
+        password:document.getElementById(`p-${safe}`).value,
+        validity:document.getElementById(`v-${safe}`).value,
+        access:document.getElementById(`a-${safe}`).value,
+        status:(document.getElementById(`s-${safe}`).checked?'active':'inactive'),
+        username: uname
+      });
+      toast('Saved',true);
+    });
+
+    el.querySelector(`[data-del="${safe}"]`).addEventListener('click', async ()=>{
+      if(!confirm('Delete '+uname+'?')) return;
+      await set(ref(db,'userinfo/'+uname), null);
+      toast('Deleted',true);
+    });
+  });
+}
+
+function toast(t,ok){const d=document.createElement('div');d.textContent=t;Object.assign(d.style,{position:'fixed',bottom:'18px',right:'18px',padding:'10px 14px',borderRadius:'12px',color:'#fff',zIndex:999,background:ok?'#16a34a':'#ef4444'});document.body.appendChild(d);setTimeout(()=>d.remove(),1600);}
+</script>
+</body>
+</html>s, searchInput.value)));
+    function filtered(users, q=''){
+      const s=(q||'').toLowerCase();
+      if(!s) return users;
+      const out={};
+      for(const k in users){
+        const u=users[k]||{};
+        if(k.toLowerCase().includes(s) || (u.createdBy||'').toLowerCase().includes(s)) out[k]=u;
+      }
+      return out;
+    }
+
+    function renderUsers(users){
+      const keys=Object.keys(users||{});
+      if(!keys.length){ userListEl.innerHTML=`<div class="user-card"><div class="user-header"><h3>No users found</h3></div></div>`; return; }
+      userListEl.innerHTML='';
+      keys.forEach(username=>{
+        const u=users[username]||{};
+        const card=document.createElement('div');
+        card.className='user-card';
+        card.innerHTML=`
+          <div class="user-header">
+            <h3>${esc(username)}</h3>
+            <span style="font-size:.85rem;color:${u.status==='active'?'#12d8a0':'#ff4d7a'}">${u.status||'inactive'}</span>
+          </div>
+          <div class="user-details">
+            <div><label>Password</label><input id="password-${css(username)}" class="form-control" type="text" value="${esc(u.password||'')}" /></div>
+            <div><label>Status</label>
+              <select id="status-${css(username)}" class="form-control">
+                <option value="active" ${u.status==='active'?'selected':''}>Active</option>
+                <option value="inactive" ${u.status==='inactive'?'selected':''}>Inactive</option>
+              </select>
+            </div>
+            <div><label>Valid Until</label><input id="validity-${css(username)}" class="form-control" type="text" value="${esc(u.validity||'')}" /></div>
+            <div><label>Access</label>
+              <select id="access-${css(username)}" class="form-control">
+                <option value="1" ${u.access==='1'?'selected':''}>1 Device</option>
+                <option value="∞" ${u.access==='∞'?'selected':''}>Unlimited Devices</option>
+              </select>
+            </div>
+            <div><label>Registered</label><input class="form-control" type="text" value="${esc(u.rgtime||'N/A')}" disabled /></div>
+            <div><label>Credit</label><input id="credit-${css(username)}" class="form-control" type="number" min="0" step="1" value="${Number(u.credit||0)}" /></div>
+            <div><label>Created By</label><input class="form-control" type="text" value="${esc(u.createdBy||'admin')}" disabled /></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px">
+            <button class="btn" data-update="${css(username)}"><i class="fas fa-save"></i> Update</button>
+            <button class="btn btn-danger" data-delete="${css(username)}"><i class="fas fa-trash"></i> Delete</button>
+          </div>
+        `;
+        userListEl.appendChild(card);
+
+        card.querySelector(`[data-update="${css(username)}"]`).addEventListener('click', async ()=>{
+          try{
+            const payload={
+              password: byId(`password-${css(username)}`).value,
+              status: byId(`status-${css(username)}`).value,
+              validity: byId(`validity-${css(username)}`).value,
+              access: byId(`access-${css(username)}`).value,
+              credit: Number(byId(`credit-${css(username)}`).value||0)
+            };
+            await update(ref(db,`userinfo/${username}`), payload);
+            toast(`User ${username} updated`, true);
+          }catch(err){ toast('Update failed: '+err.message,false); }
+        });
+
+        card.querySelector(`[data-delete="${css(username)}"]`).addEventListener('click', async ()=>{
+          if(!confirm(`Delete ${username}? This cannot be undone.`)) return;
+          try{ await remove(ref(db,`userinfo/${username}`)); toast(`User ${username} deleted`, true); }
+          catch(err){ toast('Delete failed: '+err.message,false); }
+        });
+      });
+    }
+
+    function toast(msg, ok){
+      const el=document.createElement('div'); el.className=`alert ${ok?'alert-success':'alert-error'}`; el.textContent=msg;
+      document.body.appendChild(el); setTimeout(()=>el.remove(),3000);
+    }
+    function byId(id){return document.getElementById(id)}
+    function css(s=''){return String(s).replace(/[^a-zA-Z0-9_-]/g,'_')}
+    function esc(s=''){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#039;')}
+  </script>
+</body>
+</html>   </div>
+
+      <div id="maintenanceWarning" class="maintenance-warning" style="display: none;">
+        <i class="fas fa-exclamation-triangle"></i> Site is currently in Maintenance Mode. User management might be restricted.
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <h3>Total Users</h3>
+          <p id="totalUsers">0</p>
+          <i class="fas fa-users stat-icon"></i>
+        </div>
+        <div class="stat-card">
+          <h3>Active Users</h3>
+          <p id="activeUsers">0</p>
+          <i class="fas fa-user-check stat-icon"></i>
+        </div>
+        <div class="stat-card">
+          <h3>Inactive Users</h3>
+          <p id="inactiveUsers">0</p>
+          <i class="fas fa-user-slash stat-icon"></i>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="userList" class="user-list">
+          <div class="loading">
+            <i class="fas fa-spinner fa-spin"></i> Loading users...
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { db } from "./firebase-config.js";
+    import { ref, get, update, remove, onValue } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+    // Toggle sidebar
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const sidebar = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+
+    sidebarToggle.addEventListener('click', () => {
+      sidebar.classList.toggle('active');
+      mainContent.classList.toggle('full-width');
+    });
+
+    // Maintenance mode warning and disable actions
+    const maintenanceWarning = document.getElementById('maintenanceWarning');
+    const userActionsButtons = document.querySelectorAll('.user-actions button');
+    const addUserButton = document.querySelector('.page-actions .btn-primary');
+
+    const settingsRef = ref(db, 'settings/maintenanceMode');
+    onValue(settingsRef, (snapshot) => {
+      const inMaintenance = snapshot.val();
+      if (inMaintenance) {
+        maintenanceWarning.style.display = 'block';
+        userActionsButtons.forEach(btn => btn.disabled = true);
+        addUserButton.disabled = true;
+      } else {
+        maintenanceWarning.style.display = 'none';
+        userActionsButtons.forEach(btn => btn.disabled = false);
+        addUserButton.disabled = false;
+        loadUsers(); // Load users only when not in maintenance
+      }
+    });
+
+    // Load users
+    const userListEl = document.getElementById('userList');
+    let allUsers = {};
+
+    function loadUsers() {
+      const usersRef = ref(db, "userinfo");
+      get(usersRef).then((snapshot) => {
+        if (snapshot.exists()) {
+          allUsers = snapshot.val();
+          renderUsers(allUsers);
+          updateStats(allUsers);
+        } else {
+          userListEl.innerHTML = '<div class="no-users">No users found.</div>';
+        }
+      }).catch((error) => {
+        userListEl.innerHTML = `<div class="error">Error loading users: ${error.message}</div>`;
+      });
+    }
+
+    function renderUsers(users) {
+      if (Object.keys(users).length === 0) {
+        userListEl.innerHTML = '<div class="no-users">No users found.</div>';
+        return;
+      }
+
+      userListEl.innerHTML = '';
+      Object.entries(users).forEach(([username, user]) => {
+        const userCard = document.createElement('div');
+        userCard.className = 'user-card';
+        userCard.innerHTML = `
+          <div class="user-header">
+            <h3>${username}</h3>
+            <span class="user-status ${user.status}">
+              <i class="fas fa-circle"></i> ${user.status}
+            </span>
+          </div>
+          
+          <div class="user-details">
+            <div class="detail-group">
+              <label>Password</label>
+              <div class="password-container">
+                <input type="password" id="password-${username}" value="${user.password || ''}" class="form-control">
+                <button class="btn btn-icon toggle-password" onclick="togglePasswordVisibility('password-${username}', this)">
+                  <i class="fas fa-eye"></i>
+                </button>
+              </div>
+            </div>
+            
+            <div class="detail-group">
+              <label>Status</label>
+              <select id="status-${username}" class="form-control">
+                <option value="active" ${user.status === 'active' ? 'selected' : ''}>Active</option>
+                <option value="inactive" ${user.status === 'inactive' ? 'selected' : ''}>Inactive</option>
+              </select>
+            </div>
+            
+            <div class="detail-group">
+              <label>Valid Until</label>
+              <input type="text" id="validity-${username}" value="${user.validity || ''}" class="form-control">
+            </div>
+            
+            <div class="detail-group">
+              <label>Access</label>
+              <select id="access-${username}" class="form-control">
+                <option value="1" ${user.access === '1' ? 'selected' : ''}>1 Device</option>
+                <option value="∞" ${user.access === '∞' ? 'selected' : ''}>Unlimited Devices</option>
+              </select>
+            </div>
+            
+            <div class="detail-group">
+              <label>Registered</label>
+              <input type="text" value="${user.rgtime || 'N/A'}" class="form-control" disabled>
+            </div>
+          </div>
+          
+          <div class="user-actions">
+            <button class="btn btn-success" onclick="updateUser('${username}')">
+              <i class="fas fa-save"></i> Update
+            </button>
+            <button class="btn btn-danger" onclick="deleteUser('${username}')">
+              <i class="fas fa-trash"></i> Delete
+            </button>
+          </div>
+        `;
+        userListEl.appendChild(userCard);
+      });
+    }
+
+    function updateStats(users) {
+      let total = 0;
+      let active = 0;
+      let inactive = 0;
+
+      Object.values(users).forEach(user => {
+        total++;
+        if (user.status === 'active') {
+          active++;
+        } else {
+          inactive++;
+        }
+      });
+
+      document.getElementById('totalUsers').textContent = total;
+      document.getElementById('activeUsers').textContent = active;
+      document.getElementById('inactiveUsers').textContent = inactive;
+    }
+
+    window.togglePasswordVisibility = function(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const icon = btn.querySelector('i');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.classList.remove('fa-eye');
+        icon.classList.add('fa-eye-slash');
+      } else {
+        input.type = 'password';
+        icon.classList.remove('fa-eye-slash');
+        icon.classList.add('fa-eye');
+      }
+    };
+
+    window.updateUser = function(username) {
+      // Disable updates if in maintenance mode
+      const settingsRef = ref(db, 'settings/maintenanceMode');
+      get(settingsRef).then(snapshot => {
+        if (snapshot.val()) {
+          showAlert('Cannot update user while in Maintenance Mode.', 'error');
+          return;
+        }
+
+        const password = document.getElementById(`password-${username}`).value;
+        const status = document.getElementById(`status-${username}`).value;
+        const validity = document.getElementById(`validity-${username}`).value;
+        const access = document.getElementById(`access-${username}`).value;
+
+        update(ref(db, `userinfo/${username}`), {
+          password,
+          status,
+          validity,
+          access
+        }).then(() => {
+          showAlert(`User ${username} updated successfully!`, 'success');
+          allUsers[username] = {
+            ...allUsers[username],
+            password,
+            status,
+            validity,
+            access
+          };
+          updateStats(allUsers);
+        }).catch((error) => {
+          showAlert('Error updating user: ' + error.message, 'error');
+        });
+      });
+    };
+
+    window.deleteUser = function(username) {
+      // Disable deletions if in maintenance mode
+      const settingsRef = ref(db, 'settings/maintenanceMode');
+      get(settingsRef).then(snapshot => {
+        if (snapshot.val()) {
+          showAlert('Cannot delete user while in Maintenance Mode.', 'error');
+          return;
+        }
+
+        if (confirm(`Are you sure you want to delete ${username}? This action cannot be undone.`)) {
+          remove(ref(db, `userinfo/${username}`)).then(() => {
+            showAlert(`User ${username} deleted successfully!`, 'success');
+            delete allUsers[username];
+            renderUsers(allUsers);
+            updateStats(allUsers);
+          }).catch((error) => {
+            showAlert('Error deleting user: ' + error.message, 'error');
+          });
+        }
+      });
+    };
+
+    window.filterUsers = function() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = {};
+      for (let key in allUsers) {
+        if (key.toLowerCase().includes(search)) {
+          filtered[key] = allUsers[key];
+        }
+      }
+      renderUsers(filtered);
+    };
+
+    function showAlert(message, type) {
+      const alert = document.createElement('div');
+      alert.className = `alert alert-${type}`;
+      alert.innerHTML = `
+        <span>${message}</span>
+        <button class="btn btn-icon" onclick="this.parentElement.remove()">
+          <i class="fas fa-times"></i>
+        </button>
+      `;
+      document.body.appendChild(alert);
+      setTimeout(() => {
+        alert.remove();
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

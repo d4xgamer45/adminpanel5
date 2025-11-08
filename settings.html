@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin • Settings</title>
+<script>
+(function(){const p=location.pathname.split('/').filter(Boolean),g=/\.github\.io$/.test(location.hostname),b=(g&&p.length>0)?('/'+p[0]+'/'):'/';window.APP_BASE=b;window.go=(x)=>location.href=b+String(x||'').replace(/^\.?\//,'');})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+:root{--bg:#0b0f14;--surface:#141922;--text:#e7ecf3;--muted:#9aa3b2;--border:#ffffff1f;--grad:linear-gradient(135deg,#6366f1,#22d3ee)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:Inter}
+.wrap{max-width:800px;margin:18px auto;padding:0 16px}
+.header{position:sticky;top:0;background:#0b0f1499;border-bottom:1px solid var(--border);backdrop-filter:blur(10px)}
+.header .bar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px}
+.btn{border:none;border-radius:12px;padding:10px 14px;color:#fff;background:var(--grad);cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0}
+.control{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px;background:#ffffff0c}
+.control input{border:none;background:transparent;color:inherit;outline:none;width:100%}
+.msg{display:none;border-radius:12px;padding:10px;margin-top:10px}
+.ok{display:block;border:1px solid #16a34a66;background:#16a34a22;color:#34d399}
+.err{display:block;border:1px solid #ef444466;background:#ef444422;color:#ff8aa0}
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="bar wrap">
+    <strong><i class="fa-solid fa-cog"></i> Settings</strong>
+    <div style="display:flex;gap:8px">
+      <button class="btn" onclick="go('admin.html')"><i class="fa-solid fa-user-plus"></i> Add User</button>
+      <button class="btn" onclick="go('dashboard.html')"><i class="fa-solid fa-chart-line"></i> Dashboard</button>
+      <button class="btn" onclick="go('resellers.html')"><i class="fa-solid fa-people-group"></i> Resellers</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <h3 style="margin:0 0 8px">Maintenance</h3>
+    <div class="control" style="max-width:280px"><label><input type="checkbox" id="mt"> Enable Maintenance</label></div>
+    <div id="mMsg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 8px">Reseller Cost / User</h3>
+    <div class="control" style="max-width:280px"><i class="fa-solid fa-coins"></i><input id="cost" type="number" min="1" step="1" placeholder="1"></div>
+    <button id="save" class="btn" style="margin-top:10px"><i class="fa-solid fa-save"></i> Save</button>
+    <div id="sMsg" class="msg"></div>
+  </section>
+</main>
+
+<script type="module">
+const parts=location.pathname.split('/').filter(Boolean);
+const isGh = /\.github\.io$/.test(location.hostname);
+const BASE = (isGh && parts.length>0) ? ('/'+parts[0]+'/') : '/';
+const { db } = await import(`${BASE}firebase-config.js`);
+import { ref, onValue, update } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+const mt=document.getElementById('mt'), mMsg=document.getElementById('mMsg');
+const cost=document.getElementById('cost'), sMsg=document.getElementById('sMsg');
+const msg=(el,t,ok)=>{el.textContent=t;el.className='msg '+(ok?'ok':'err');setTimeout(()=>{el.className='msg';el.textContent='';},2000);};
+
+// Load current
+onValue(ref(db,'settings/appupdate'), s=>{
+  const v=s.val()||{};
+  mt.checked = (v.maintenanceMode==='true' || v.maintenanceMode===true);
+});
+onValue(ref(db,'settings/resellerCost'), s=>{
+  cost.value = s.exists()? s.val() : 1;
+});
+
+// Update maintenance
+mt.addEventListener('change', async ()=>{
+  try{
+    await update(ref(db,'settings/appupdate'), { maintenanceMode: mt.checked?'true':'false' });
+    msg(mMsg, `Maintenance ${mt.checked?'enabled':'disabled'}`, true);
+  }catch(e){ msg(mMsg, 'Error: '+e.message, false); }
+});
+
+// Save cost
+document.getElementById('save').addEventListener('click', async ()=>{
+  const val = Number(cost.value||1);
+  try{
+    await update(ref(db,'settings'), { resellerCost: val<1?1:val });
+    msg(sMsg, 'Saved', true);
+  }catch(e){ msg(sMsg, 'Error: '+e.message, false); }
+});
+</script>
+</body>
+</html>px;height:10px;border-radius:50%;background:var(--brand-500)"></span>
+        <select id="theme" style="border:none;background:transparent;outline:none;font-weight:700;cursor:pointer">
+          <option value="light">Light</option><option value="dark">Dark</option><option value="amoled">AMOLED</option><option value="neon">Neon</option><option value="sunset">Sunset</option><option value="emerald">Emerald</option><option value="crimson">Crimson</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <a href="index.html" class="side-item"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a>
+      <a href="admin.html" class="side-item"><i class="fas fa-user-plus"></i><span>Add User</span></a>
+      <a href="dashboard.html" class="side-item"><i class="fas fa-users-cog"></i><span>Manage Users</span></a>
+      <a href="resellers.html" class="side-item"><i class="fas fa-people-group"></i><span>Resellers</span></a>
+      <a href="settings.html" class="side-item active"><i class="fas fa-cog"></i><span>Settings</span></a>
+    </aside>
+
+    <main>
+      <h1 style="display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem;"><i class="fas fa-cog"></i> General Settings</h1>
+
+      <section class="card">
+        <h2><i class="fa-solid fa-screwdriver-wrench"></i> Maintenance Mode</h2>
+        <label class="switch" title="Enable/Disable Maintenance">
+          <input id="maintenanceToggle" type="checkbox"/><span class="toggle"></span>
+          <span style="font-weight:700;">Enable Maintenance Mode</span>
+        </label>
+        <div id="maintenanceResult" class="form-result"></div>
+        <p style="font-size:.85rem;color:var(--text-soft);margin-top:6px">Mirrors value to <code>settings/maintenanceMode</code> (boolean) and <code>settings/appupdate/maintenanceMode</code> ("true"/"false").</p>
+      </section>
+
+      <section class="card">
+        <h2><i class="fa-solid fa-sliders"></i> App Settings</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div><label class="label" for="versionInput">Version</label><div class="control"><input id="versionInput" placeholder="e.g. 1.0.3" /></div></div>
+          <div><label class="label" for="linkInput">Link</label><div class="control"><input id="linkInput" placeholder="https://example.com/update" /></div></div>
+          <div style="grid-column:1/-1"><label class="label" for="messageInput">Message</label><div class="control"><input id="messageInput" placeholder="What's new…" /></div></div>
+        </div>
+        <div style="height:10px"></div>
+        <button id="saveSettingsBtn" class="btn"><i class="fas fa-save"></i> Save Settings</button>
+        <div id="settingsResult" class="form-result"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { db } from "./firebase-config.js";
+    import { ref, onValue, update, set } from "https://www.gstatic.com/firebasejs/11.9.1/firebase-database.js";
+
+    const htmlEl=document.documentElement, themeSel=document.getElementById('theme');
+    const savedTheme=localStorage.getItem('ui-theme'); if(savedTheme){htmlEl.setAttribute('data-theme',savedTheme); themeSel.value=savedTheme;}
+    themeSel.addEventListener('change',()=>{const t=themeSel.value; htmlEl.setAttribute('data-theme',t); localStorage.setItem('ui-theme',t);});
+
+    const maintenanceToggle=document.getElementById('maintenanceToggle');
+    const maintenanceResultEl=document.getElementById('maintenanceResult');
+    const versionInput=document.getElementById('versionInput');
+    const messageInput=document.getElementById('messageInput');
+    const linkInput=document.getElementById('linkInput');
+    const saveSettingsBtn=document.getElementById('saveSettingsBtn');
+    const settingsResultEl=document.getElementById('settingsResult');
+
+    const maintBoolRef=ref(db,'settings/maintenanceMode');
+    const appupdateRef=ref(db,'settings/appupdate');
+
+    onValue(appupdateRef,(snap)=>{
+      const s=snap.val()||{};
+      if(typeof s.version==='string') versionInput.value=s.version;
+      if(typeof s.message==='string') messageInput.value=s.message;
+      if(typeof s.link==='string') linkInput.value=s.link;
+      if(typeof s.maintenanceMode==='string' && !maintenanceToggle.hasAttribute('data-from-bool')){
+        maintenanceToggle.checked=(s.maintenanceMode==='true');
+      }
+    });
+    onValue(maintBoolRef,(snap)=>{
+      maintenanceToggle.setAttribute('data-from-bool','1');
+      maintenanceToggle.checked=!!snap.val();
+    });
+
+    maintenanceToggle.addEventListener('change', async ()=>{
+      const on=maintenanceToggle.checked;
+      try{
+        await Promise.all([
+          set(maintBoolRef,on),
+          update(appupdateRef,{maintenanceMode:on?'true':'false'})
+        ]);
+        banner(maintenanceResultEl,`Maintenance ${on?'enabled':'disabled'}`,'success');
+      }catch(err){ banner(maintenanceResultEl,'Error: '+err.message,'error'); }
+    });
+
+    saveSettingsBtn.addEventListener('click', async ()=>{
+      const settings={
+        version:(versionInput.value||'').trim(),
+        message:(messageInput.value||'').trim(),
+        link:(linkInput.value||'').trim(),
+        maintenanceMode: maintenanceToggle.checked?'true':'false'
+      };
+      try{ await update(appupdateRef,settings); banner(settingsResultEl,'Settings saved!','success'); }
+      catch(err){ banner(settingsResultEl,'Save failed: '+err.message,'error'); }
+    });
+
+    function banner(el,msg,type){ el.textContent=msg; el.className=`form-result ${type} show`; setTimeout(()=>{el.className='form-result';el.textContent='';},3200); }
+  </script>
+</body>
+</html>ingsResult');
+
+    // Load all settings
+    onValue(appupdateRef, (snapshot) => {
+      const settings = snapshot.val();
+      if (settings) {
+        // Set maintenance mode toggle based on string value
+        maintenanceModeToggle.checked = settings.maintenanceMode === 'true';
+        
+        // Load other settings
+        versionInput.value = settings.version || '';
+        messageInput.value = settings.message || '';
+        linkInput.value = settings.link || '';
+      }
+    });
+
+    // Update maintenance mode in Firebase (as string)
+    maintenanceModeToggle.addEventListener('change', () => {
+      const maintenanceValue = maintenanceModeToggle.checked ? 'true' : 'false';
+      update(ref(db, 'settings/appupdate'), {
+        maintenanceMode: maintenanceValue
+      }).then(() => {
+        showResult(maintenanceResultEl, 
+          `Maintenance mode ${maintenanceModeToggle.checked ? 'enabled' : 'disabled'} successfully!`, 
+          'success');
+      }).catch((error) => {
+        showResult(maintenanceResultEl, 
+          'Error updating maintenance mode: ' + error.message, 
+          'error');
+      });
+    });
+
+    // Save all app settings
+    saveSettingsBtn.addEventListener('click', () => {
+      const settings = {
+        version: versionInput.value.trim(),
+        message: messageInput.value.trim(),
+        link: linkInput.value.trim(),
+        maintenanceMode: maintenanceModeToggle.checked ? 'true' : 'false'
+      };
+
+      update(ref(db, 'settings/appupdate'), settings)
+        .then(() => {
+          showResult(settingsResultEl, 'Settings saved successfully!', 'success');
+        })
+        .catch((error) => {
+          showResult(settingsResultEl, 'Error saving settings: ' + error.message, 'error');
+        });
+    });
+
+    function showResult(element, message, type) {
+      element.textContent = message;
+      element.className = `form-result ${type}`;
+      setTimeout(() => {
+        element.textContent = '';
+        element.className = 'form-result';
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
